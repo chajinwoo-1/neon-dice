@@ -105,7 +105,8 @@ button.go{box-shadow:0 4px 0 #a3105a,0 0 18px #ff4fa088}
 button.go:active:not(:disabled){box-shadow:0 1px 0 #a3105a,0 0 18px #ff4fa088}
 .panel{box-shadow:0 4px 0 #0f0616,0 16px 30px #0008,inset 0 1px 0 #ffffff14}
 @media(max-width:900px){.board{transform:rotateX(8deg)}}
-@media(prefers-reduced-motion:reduce){.board{transform:none}.bill.drop,.roll.shake svg,.cas.thud{animation:none}.banner{display:none}}
+@media(prefers-reduced-motion:reduce){.bill.drop,.bill.drop.big{animation:fadein .3s both}.roll.shake svg,.cas.thud{animation:none}}
+@keyframes fadein{from{opacity:0}}
 @media(max-width:900px){.board{grid-template-columns:repeat(3,minmax(0,1fr))}.low{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:420px){.board{gap:6px}.cas{padding:10px 6px;min-height:220px}.sign b{font-size:13px}.bill{font-size:13px}}
 @media(prefers-reduced-motion:reduce){.roll.shake svg{animation:none}}
@@ -178,7 +179,7 @@ button.go:active:not(:disabled){box-shadow:0 1px 0 #a3105a,0 0 18px #ff4fa088}
 {
 const COLORS=['#ff4d6d','#3ddcff','#ffd23f','#7cff6b','#ff8c42','#b98cff'],MAXP=6;
 const CAS=[['루비 라운지','#ff5470'],['블루 오아시스','#4fb3ff'],['골든 선','#ffc93c'],['에메랄드 홀','#3cf0a0'],['아쿠아 팰리스','#5ef2ff'],['퍼플 문','#c77dff']];
-const VER='8';
+const VER='9';
 const ROUNDS=4,DICE=8,NEU=1,AIDELAY=900;
 // 공개 중계 서버 두 곳에 동시에 붙어서, 한쪽이 막혀도 다른 쪽으로 주고받습니다
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],TP='neondice/v1/';
@@ -422,8 +423,7 @@ function maybeDeal(){
   const key=S.code+'/'+S.round+'/'+S.cas.map(c=>c.bills.join(',')).join('|');
   if(key===dealtKey)return;dealtKey=key;
   const fresh=!S.roll&&S.cas.every(c=>!c.dice.some(n=>+n)&&!+c.neutral);
-  let calm=false;try{calm=matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){}
-  if(!fresh||calm||!S.cas.every(c=>Array.isArray(c.drawn)))return;
+  if(!fresh||!S.cas.every(c=>Array.isArray(c.drawn)))return;
   const seq=[];S.cas.forEach((c,i)=>c.drawn.forEach(b=>seq.push([i,+b])));
   // 큰 지폐(7만 이상) 앞에서는 한 박자 더 쉬어 긴장감을
   const gaps=seq.map(([,b])=>b>=7?950:450),start=1500;
