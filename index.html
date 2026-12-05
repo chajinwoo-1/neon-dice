@@ -45,8 +45,8 @@ input{font:inherit;font-size:16px;background:var(--card);color:var(--ink);border
 .turn h2{font-size:26px;color:var(--pc);text-shadow:0 0 10px var(--pc)}
 .roll{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0;min-height:42px}
 .roll svg{width:42px;height:42px}
-.roll.shake svg{animation:sh .5s}
-@keyframes sh{0%,100%{transform:none}25%{transform:rotate(-14deg) translateY(-6px)}60%{transform:rotate(10deg)}}
+.roll.shake svg{animation:tumble .7s cubic-bezier(.2,.7,.3,1) both}
+@keyframes tumble{0%{transform:translateY(-46px) rotate(-220deg) scale(.55);opacity:0}60%{transform:translateY(4px) rotate(10deg) scale(1.06);opacity:1}100%{transform:none}}
 .choices{display:flex;flex-wrap:wrap;gap:8px}
 .choice{display:flex;align-items:center;gap:8px;text-align:start}
 .choice svg{width:30px;height:30px;flex:none}
@@ -79,6 +79,33 @@ details ol{padding-inline-start:20px}
 .res td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}
 .res td:last-child{text-align:right;white-space:nowrap}
 .rank{font-size:20px;margin:0 0 10px}
+/* ---- 3D: 기울어진 카지노 테이블, 두께 있는 간판, 입체 주사위와 지폐 ---- */
+.stage{perspective:1600px;perspective-origin:50% 0;position:relative}
+.board{transform:rotateX(16deg);transform-origin:50% 100%;padding:6px 4px 20px}
+.cas{background:radial-gradient(120% 80% at 50% 0%,#3b2350 0%,#22132f 60%,#170c21 100%);border-color:#5a3a72;box-shadow:inset 0 1px 0 #ffffff22,inset 0 -10px 18px #0006,0 3px 0 #3a2150,0 7px 0 #24132f,0 18px 26px #000a;transition:transform .25s,box-shadow .25s}
+.cas.hot{box-shadow:0 0 0 2px var(--gold),0 0 26px #ffcf4a66,0 3px 0 #3a2150,0 7px 0 #24132f,0 18px 26px #000a;transform:translateY(-5px)}
+.cas.thud{animation:thud .4s}
+@keyframes thud{30%{transform:translateY(4px) scale(.98)}100%{transform:none}}
+.bill{background:linear-gradient(160deg,#78b873,#437f4a 55%,#2f6438);color:#f3ffe9;border:1px solid #a6d9a1;box-shadow:0 2px 0 #24502b,0 5px 8px #0008,inset 0 0 0 3px #ffffff18;border-radius:5px;font-size:15px;padding:3px 0;position:relative;text-shadow:0 1px 0 #0006}
+.bill::before{content:"₩";position:absolute;left:7px;top:50%;transform:translateY(-50%);font-size:12px;opacity:.55}
+.bill.big{background:linear-gradient(160deg,#ffe58f,#d9a520 55%,#a87a10);color:#3a2604;border-color:#fff1b8;box-shadow:0 2px 0 #7a5608,0 5px 10px #000a,0 0 18px #ffcf4a99;text-shadow:none}
+.bill.drop{animation:drop .6s cubic-bezier(.2,.8,.3,1.2) both}
+.bill.drop.big{animation-duration:.9s}
+@keyframes drop{0%{transform:translateY(-110px) rotateX(75deg) rotateZ(-10deg) scale(1.3);opacity:0}55%{opacity:1}80%{transform:translateY(3px) scale(1)}100%{transform:none}}
+.tot{font-size:13px;color:var(--mute);text-align:center}.tot b{color:#fff}
+.meter{height:6px;border-radius:3px;background:#0007;overflow:hidden}.meter i{display:block;height:100%;background:linear-gradient(90deg,#7cff6b,#ffcf4a);transition:width .35s}
+.banner{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);font-family:"Black Han Sans",sans-serif;font-size:clamp(44px,10vw,96px);color:#fff;text-shadow:0 0 12px var(--neon),0 0 44px var(--neon),0 7px 0 #6a1040;pointer-events:none;z-index:3;white-space:nowrap;opacity:0}
+.banner.on{animation:ban 1.7s ease-out both}
+@keyframes ban{0%{opacity:0;transform:translate(-50%,-50%) scale(2.4)}22%{opacity:1;transform:translate(-50%,-50%) scale(1)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-62%) scale(.95)}}
+.dealing{color:var(--gold);font-weight:700}
+.d3{filter:drop-shadow(0 3px 0 rgba(0,0,0,.35)) drop-shadow(0 7px 8px rgba(0,0,0,.5))}
+button{box-shadow:0 3px 0 #0f0616;transition:transform .08s}
+button:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 #0f0616}
+button.go{box-shadow:0 4px 0 #a3105a,0 0 18px #ff4fa088}
+button.go:active:not(:disabled){box-shadow:0 1px 0 #a3105a,0 0 18px #ff4fa088}
+.panel{box-shadow:0 4px 0 #0f0616,0 16px 30px #0008,inset 0 1px 0 #ffffff14}
+@media(max-width:900px){.board{transform:rotateX(8deg)}}
+@media(prefers-reduced-motion:reduce){.board{transform:none}.bill.drop,.roll.shake svg,.cas.thud{animation:none}.banner{display:none}}
 @media(max-width:900px){.board{grid-template-columns:repeat(3,minmax(0,1fr))}.low{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:420px){.board{gap:6px}.cas{padding:10px 6px;min-height:220px}.sign b{font-size:13px}.bill{font-size:13px}}
 @media(prefers-reduced-motion:reduce){.roll.shake svg{animation:none}}
@@ -116,7 +143,7 @@ details ol{padding-inline-start:20px}
   </div></section>
 
   <section id="game" class="hide">
-    <div class="board" id="board"></div>
+    <div class="stage"><div class="banner" id="banner"></div><div class="board" id="board"></div></div>
     <div class="low">
       <div class="panel turn" id="turn"></div>
       <div class="panel"><div class="score" id="score"></div><ul class="log" id="log"></ul></div>
@@ -143,12 +170,15 @@ details ol{padding-inline-start:20px}
 <div class="modal" id="result"><div class="box" id="resbox"></div></div>
 <div class="bar hide" id="bar"><span id="bartxt"></span><button id="retry">다시 연결</button></div>
 
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="dshade" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".4"/></linearGradient>
+</defs></svg>
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 {
 const COLORS=['#ff4d6d','#3ddcff','#ffd23f','#7cff6b','#ff8c42','#b98cff'],MAXP=6;
 const CAS=[['루비 라운지','#ff5470'],['블루 오아시스','#4fb3ff'],['골든 선','#ffc93c'],['에메랄드 홀','#3cf0a0'],['아쿠아 팰리스','#5ef2ff'],['퍼플 문','#c77dff']];
-const VER='7';
+const VER='8';
 const ROUNDS=4,DICE=8,NEU=1,AIDELAY=900;
 // 공개 중계 서버 두 곳에 동시에 붙어서, 한쪽이 막혀도 다른 쪽으로 주고받습니다
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],TP='neondice/v1/';
@@ -160,8 +190,10 @@ const bill=n=>n+'만';
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const rid=()=>Math.random().toString(36).slice(2,10);
 const MYID=store.get('ndId')||rid();store.set('ndId',MYID);
-function die(v,fill,pip,stroke){
-  return `<svg viewBox="0 0 100 100" aria-label="${v}"><rect x="5" y="5" width="90" height="90" rx="18" fill="${fill}" stroke="${stroke||'none'}" stroke-width="5"/>${PIPS[v].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="9" fill="${pip}"/>`).join('')}</svg>`;
+function die(v,fill,pip,stroke,delay){
+  if(fill==='transparent')return `<svg viewBox="0 0 100 100" aria-label="${v}"><rect x="5" y="5" width="90" height="90" rx="18" fill="none" stroke="${stroke||'none'}" stroke-width="5"/>${PIPS[v].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="9" fill="${pip}"/>`).join('')}</svg>`;
+  // 입체 주사위: 아래쪽 두께 + 빛 받은 윗면 + 파인 눈
+  return `<svg class="d3" viewBox="0 0 100 100" aria-label="${v}"${delay!=null?` style="animation-delay:${delay}ms"`:''}><rect x="5" y="9" width="90" height="88" rx="18" fill="${fill}"/><rect x="5" y="9" width="90" height="88" rx="18" fill="#000" opacity=".35"/><rect x="5" y="3" width="90" height="88" rx="18" fill="${fill}"/><rect x="5" y="3" width="90" height="88" rx="18" fill="url(#dshade)"/>${PIPS[v].map(([x,y])=>`<circle cx="${x}" cy="${y-3}" r="9.5" fill="${pip}"/><circle cx="${x+2}" cy="${y-1}" r="5" fill="#fff" opacity=".18"/>`).join('')}</svg>`;
 }
 
 // ---------- 공통 상태 ----------
@@ -256,7 +288,7 @@ function draw(){if(!deck.length)deck=newDeck();return deck.pop()}
 function addLog(t){S.log.unshift(t);S.log=S.log.slice(0,30)}
 function newRound(){
   S.round++;S.phase='play';S.res=null;
-  S.cas=CAS.map(()=>{const b=[];let s=0;while(s<5){const v=draw();b.push(v);s+=v}b.sort((a,c)=>c-a);return{bills:b,dice:S.players.map(()=>0),neutral:0}});
+  S.cas=CAS.map(()=>{const b=[];let s=0;while(s<5){const v=draw();b.push(v);s+=v}return{bills:b.slice().sort((a,c)=>c-a),drawn:b,dice:S.players.map(()=>0),neutral:0}});
   S.players.forEach(p=>{p.left=DICE;p.nleft=NEU});
   S.turn=(S.round-1)%S.players.length;S.roll=null;S.nroll=null;
   addLog(`${S.round}라운드 시작`);sync();
@@ -303,10 +335,11 @@ function settle(){
 function queueAI(){
   clearTimeout(aiTimer);
   if(S.phase!=='play')return;const p=S.players[S.turn];if(p.human)return;
+  const wait=dealing?Math.max(0,dealing.end-Date.now()):0;
   aiTimer=setTimeout(()=>{
     if(S.phase!=='play'||S.players[S.turn]!==p)return;
     if(!S.roll)act(p.id,'roll');else act(p.id,'place',aiPick());
-  },AIDELAY);
+  },AIDELAY+wait);
 }
 function aiPick(){
   const me=S.turn,p=S.players[me];let best=null,bs=-1e9;
@@ -363,7 +396,7 @@ function leaveRoom(){
   timers.forEach(clearInterval);timers=[];clearTimeout(aiTimer);
   if(S){if(isHost)remotes().forEach(p=>pub(TP+code+'/c/'+p.id,{t:'closed'}));else pub(TP+code+'/h',{t:'leave',id:MYID})}
   setTimeout(netStop,400);
-  S=null;isHost=false;deck=[];lastSeq=-1;
+  S=null;isHost=false;deck=[];lastSeq=-1;dealing=null;dealtKey='';
   ['result','ask'].forEach(id=>$(id).classList.remove('on'));
   history.replaceState(history.state,'',location.pathname);
   $('back').classList.add('hide');$('rinfo').textContent='';bar('');err('');show('home');
@@ -382,6 +415,33 @@ $('askno').addEventListener('click',()=>{$('ask').classList.remove('on');if(!pus
 // 폰의 뒤로가기(제스처)도 같은 확인 창으로
 addEventListener('popstate',()=>{if(!S||!pushed)return;pushed=false;askLeave()});
 
+// ---------- 라운드 시작 연출: 지폐를 한 장씩 깔기 ----------
+let dealing=null,dealtKey='';
+function maybeDeal(){
+  if(S.phase!=='play'||!S.cas.length)return;
+  const key=S.code+'/'+S.round+'/'+S.cas.map(c=>c.bills.join(',')).join('|');
+  if(key===dealtKey)return;dealtKey=key;
+  const fresh=!S.roll&&S.cas.every(c=>!c.dice.some(n=>+n)&&!+c.neutral);
+  let calm=false;try{calm=matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){}
+  if(!fresh||calm||!S.cas.every(c=>Array.isArray(c.drawn)))return;
+  const seq=[];S.cas.forEach((c,i)=>c.drawn.forEach(b=>seq.push([i,+b])));
+  // 큰 지폐(7만 이상) 앞에서는 한 박자 더 쉬어 긴장감을
+  const gaps=seq.map(([,b])=>b>=7?950:450),start=1500;
+  const total=start+gaps.reduce((a,b)=>a+b,0)+700;
+  const tok={n:0,seq,anim:-1,end:Date.now()+total};dealing=tok;
+  const ban=$('banner');ban.textContent=S.round+'라운드';ban.classList.remove('on');void ban.offsetWidth;ban.classList.add('on');
+  let t=start;
+  seq.forEach((x,idx)=>{t+=gaps[idx];setTimeout(()=>{if(dealing===tok){tok.n=idx+1;render()}},t)});
+  setTimeout(()=>{if(dealing===tok){dealing=null;render()}},total);
+}
+function billsHtml(c,i){
+  if(!dealing)return `<div class="bills">${c.bills.map(b=>`<div class="bill ${+b>=7?'big':''}">${bill(+b)}</div>`).join('')}</div><div class="tot">합계 <b>${c.bills.reduce((a,b)=>a+(+b),0)}만</b></div>`;
+  const shown=[];let newest=false;
+  dealing.seq.slice(0,dealing.n).forEach(([ci,b],idx)=>{if(ci===i){shown.push([b,idx===dealing.n-1&&dealing.anim!==idx])}});
+  const sum=shown.reduce((a,[b])=>a+b,0);
+  return `<div class="bills">${shown.map(([b,isNew])=>`<div class="bill ${b>=7?'big':''} ${isNew?'drop':''}">${bill(b)}</div>`).join('')}</div><div class="tot">합계 <b>${sum}만</b>${sum>=5?' ✓':' / 5만'}</div><div class="meter"><i style="width:${Math.min(100,sum*20)}%"></i></div>`;
+}
+
 // ---------- 그리기 ----------
 function render(){
   if(!S)return;
@@ -389,20 +449,25 @@ function render(){
   if(!pushed){history.pushState({nd:1},'',location.href);pushed=true}
   if(S.phase==='lobby'){renderLobby();return}
   show('game');
-  const cur=S.players[S.turn],hot=S.roll?new Set([...S.roll,...(S.nroll||[])]):new Set(),mine=canControl(MYID,S.turn);
+  maybeDeal();
+  const cur=S.players[S.turn],hot=S.roll&&!dealing?new Set([...S.roll,...(S.nroll||[])]):new Set(),mine=canControl(MYID,S.turn);
   $('rinfo').textContent=`방 ${S.code} · ${S.round} / ${ROUNDS} 라운드`;
   $('board').innerHTML=S.cas.map((c,i)=>{
     const cnt={};all(c).forEach(n=>{if(n)cnt[n]=(cnt[n]||0)+1});const nu=+c.neutral||0;
-    return `<div class="cas ${hot.has(i+1)?'hot':''}" style="--c:${CAS[i][1]}">
+    const thud=dealing&&dealing.n>0&&dealing.anim!==dealing.n-1&&dealing.seq[dealing.n-1][0]===i&&dealing.seq[dealing.n-1][1]>=7;
+    return `<div class="cas ${hot.has(i+1)?'hot':''} ${thud?'thud':''}" style="--c:${CAS[i][1]}">
       <div class="sign">${die(i+1,'transparent',CAS[i][1],CAS[i][1])}<b>${CAS[i][0]}</b></div>
-      <div class="bills">${c.bills.map((b,k)=>`<div class="bill ${k===0?'big':''}">${bill(+b)}</div>`).join('')}</div>
+      ${billsHtml(c,i)}
       <div class="stack">${c.dice.map((n,j)=>n&&S.players[j]?`<div class="prow ${cnt[n]>1?'tie':''}" style="--pc:${esc(S.players[j].color)}" title="${esc(S.players[j].name)}">${'<span class="pip"></span>'.repeat(Math.min(+n,32))}<small>${+n}</small></div>`:'').join('')}${nu?`<div class="prow ${cnt[nu]>1?'tie':''}" style="--pc:#f4f0f8" title="중립">${'<span class="pip"></span>'.repeat(Math.min(nu,32))}<small>중립 ${nu}</small></div>`:''}</div>
     </div>`;
   }).join('');
+  if(dealing&&dealing.n>0)dealing.anim=dealing.n-1;
   let t=`<div style="--pc:${esc(cur.color)}"><h2>${mine?(cur.local?esc(cur.name)+' 차례 (이 기기)':'내 차례'):esc(cur.name)+' 차례'}</h2><div class="sub">남은 주사위 ${+cur.left}개 · 중립 ${+cur.nleft||0}개${cur.human?'':' · 컴퓨터'}${cur.online?'':' · 연결 끊김'}</div></div>`;
   const shake=S.rollSeq!==lastSeq;lastSeq=S.rollSeq;
-  if(S.roll){
-    t+=`<div class="roll ${shake?'shake':''}">${S.roll.map(v=>die(+v,esc(cur.color),'#1a0a14')).join('')}${(S.nroll||[]).map(v=>die(+v,'#f4f0f8','#1a0a14')).join('')}</div>`;
+  if(dealing){
+    t=`<h2 style="--pc:var(--gold)">${S.round}라운드 준비</h2><div class="sub dealing">지폐를 까는 중… 어느 카지노가 큰돈일까요?</div><div class="roll"></div>`;
+  }else if(S.roll){
+    t+=`<div class="roll ${shake?'shake':''}">${S.roll.map((v,k)=>die(+v,esc(cur.color),'#1a0a14',null,k*45)).join('')}${(S.nroll||[]).map((v,k)=>die(+v,'#f4f0f8','#1a0a14',null,(S.roll.length+k)*45)).join('')}</div>`;
     t+=mine?`<div class="sub" style="margin-bottom:8px">숫자 하나를 골라 그 주사위를 전부 놓으세요</div><div class="choices">${groups(S.roll,S.nroll).map(([v,n,k])=>{
       const c=S.cas[v-1],b=payout(c)[S.turn],sim=simAdd(c,S.turn,n,k);const a=payout(sim)[S.turn];
       return `<button class="choice" data-v="${v}">${n?die(v,esc(cur.color),'#1a0a14'):die(v,'#f4f0f8','#1a0a14')}<span>${CAS[v-1][0]}에 ${n?n+'개':''}${n&&k?' + ':''}${k?'중립 '+k+'개':''}<br><small class="sub">지금 정산하면 ${a?bill(a):'0'}${a!==b?` (${a>b?'+':''}${a-b}만)`:''}</small></span></button>`}).join('')}</div>`:'<div class="sub">고르는 중…</div>';
@@ -440,7 +505,7 @@ function renderResult(){
 }
 $('resbox').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)send(b.dataset.a)});
 $('turn').addEventListener('click',e=>{
-  if(!S||!canControl(MYID,S.turn))return;
+  if(!S||dealing||!canControl(MYID,S.turn))return;
   if(e.target.closest('#rollbtn')){send('roll');return}
   const c=e.target.closest('.choice');if(c&&S.roll)send('place',+c.dataset.v);
 });
