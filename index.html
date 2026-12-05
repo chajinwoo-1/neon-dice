@@ -212,7 +212,7 @@ function sendTo(c){try{c.open&&c.send({t:'state',S})}catch(e){}}
 function sync(){S.seq++;conns.forEach(sendTo);render();if(isHost)queueAI()}
 
 $('addcpu').addEventListener('click',()=>{if(S.players.length<4){S.players.push({id:'cpu-'+rid(),name:'컴퓨터 '+(S.players.filter(p=>!p.human).length+1),color:freeColor(),human:false,money:0,left:DICE,online:true});sync()}});
-$('addlocal').addEventListener('click',()=>{if(S.players.length<4){S.players.push({id:MYID+'#'+rid(),local:true,name:'손님 '+(S.players.filter(p=>p.local).length+1),color:freeColor(),human:true,money:0,left:DICE,online:true});sync()}});
+$('addlocal').addEventListener('click',()=>{if(S.players.length<4){S.players.push({id:MYID+'#'+rid(),local:true,owner:MYID,name:'손님 '+(S.players.filter(p=>p.local).length+1),color:freeColor(),human:true,money:0,left:DICE,online:true});sync()}});
 $('seats').addEventListener('click',e=>{const b=e.target.closest('[data-kick]');if(!b||!isHost)return;S.players=S.players.filter(p=>p.id!==b.dataset.kick);conns.filter(c=>c.pid===b.dataset.kick).forEach(c=>{c.send({t:'full',msg:'방장이 자리를 뺐습니다'});});sync()});
 $('start').addEventListener('click',()=>{if(S.players.length<2)return;S.players.forEach(p=>p.money=0);S.round=0;S.log=[];deck=[];newRound()});
 
@@ -237,7 +237,7 @@ function payout(c){
   return got;
 }
 function groups(roll){const g={};roll.forEach(v=>g[v]=(g[v]||0)+1);return Object.entries(g).map(([v,n])=>[+v,n]).sort((a,b)=>a[0]-b[0])}
-function canControl(pid,i){const p=S.players[i];return p&&(p.id===pid||(p.local&&pid===MYID))}
+function canControl(pid,i){const p=S.players[i];return !!p&&(p.id===pid||(!!p.local&&p.owner===pid))}
 function act(pid,a,v){
   if(S.phase==='play'&&canControl(pid,S.turn)){
     const p=S.players[S.turn];
