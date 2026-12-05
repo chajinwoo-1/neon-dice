@@ -128,7 +128,8 @@ details ol{padding-inline-start:20px}
     <ol>
       <li>방장이 방을 만들고 코드나 링크를 보내면, 지인들이 자기 폰으로 들어옵니다. 2~4명, 빈 자리는 컴퓨터로 채울 수 있습니다.</li>
       <li>라운드마다 6개 카지노에 지폐가 합계 5만 원 이상이 될 때까지 깔립니다.</li>
-      <li>자기 차례에 남은 주사위 8개를 모두 굴리고, 한 숫자를 골라 그 숫자가 나온 주사위를 전부 같은 번호 카지노에 둡니다.</li>
+      <li>각자 자기 색 주사위 8개와 흰색 중립 주사위 1개를 가집니다. 자기 차례에 남은 주사위를 모두 굴리고, 한 숫자를 골라 그 숫자가 나온 주사위(중립 포함)를 전부 같은 번호 카지노에 둡니다.</li>
+      <li>중립 주사위는 아무의 것도 아닌 한 명의 참가자처럼 셉니다. 중립이 다른 사람과 동점이면 함께 탈락시키고, 중립이 이긴 자리의 지폐는 버려집니다.</li>
       <li>모두 주사위를 다 쓰면 정산합니다. 같은 개수로 동점인 사람들은 그 카지노에서 모두 탈락합니다.</li>
       <li>남은 사람 중 가장 많이 둔 사람이 가장 큰 지폐, 다음 사람이 그다음 지폐를 가져갑니다.</li>
       <li>4라운드가 끝났을 때 돈이 가장 많은 사람이 이깁니다. 게임은 방장 화면에서 진행되니 방장은 창을 닫지 마세요.</li>
@@ -143,7 +144,7 @@ details ol{padding-inline-start:20px}
 {
 const COLORS=['#ff4d6d','#3ddcff','#ffd23f','#7cff6b'];
 const CAS=[['루비 라운지','#ff5470'],['블루 오아시스','#4fb3ff'],['골든 선','#ffc93c'],['에메랄드 홀','#3cf0a0'],['아쿠아 팰리스','#5ef2ff'],['퍼플 문','#c77dff']];
-const ROUNDS=4,DICE=8,AIDELAY=900,PFX='neondice-v1-';
+const ROUNDS=4,DICE=8,NEU=1,AIDELAY=900,PFX='neondice-v1-';
 const PIPS={1:[[50,50]],2:[[28,28],[72,72]],3:[[28,28],[50,50],[72,72]],4:[[28,28],[72,28],[28,72],[72,72]],5:[[28,28],[72,28],[50,50],[28,72],[72,72]],6:[[28,26],[72,26],[28,50],[72,50],[28,74],[72,74]]};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -180,7 +181,7 @@ function hostStart(name,keep){
   peer=new Peer(PFX+code);
   peer.on('open',()=>{
     err('');bar('');
-    if(!S)S={phase:'lobby',code,players:[{id:MYID,name,color:COLORS[0],human:true,money:0,left:DICE,online:true}],round:0,cas:[],turn:0,roll:null,seq:0,log:[],res:null};
+    if(!S)S={phase:'lobby',code,players:[{id:MYID,name,color:COLORS[0],human:true,money:0,left:DICE,online:true}],round:0,cas:[],turn:0,roll:null,nroll:null,seq:0,log:[],res:null};
     history.replaceState(null,'','?room='+code);
     sync();
   });
@@ -225,42 +226,47 @@ function draw(){if(!deck.length)deck=newDeck();return deck.pop()}
 function addLog(t){S.log.unshift(t);S.log=S.log.slice(0,30)}
 function newRound(){
   S.round++;S.phase='play';S.res=null;
-  S.cas=CAS.map(()=>{const b=[];let s=0;while(s<5){const v=draw();b.push(v);s+=v}b.sort((a,c)=>c-a);return{bills:b,dice:S.players.map(()=>0)}});
-  S.players.forEach(p=>p.left=DICE);
-  S.turn=(S.round-1)%S.players.length;S.roll=null;
+  S.cas=CAS.map(()=>{const b=[];let s=0;while(s<5){const v=draw();b.push(v);s+=v}b.sort((a,c)=>c-a);return{bills:b,dice:S.players.map(()=>0),neutral:0}});
+  S.players.forEach(p=>{p.left=DICE;p.nleft=NEU});
+  S.turn=(S.round-1)%S.players.length;S.roll=null;S.nroll=null;
   addLog(`${S.round}라운드 시작`);sync();
 }
+// 중립 주사위는 맨 끝(players.length 번)의 참가자로 셉니다
+const all=c=>[...c.dice,c.neutral||0];
 function payout(c){
-  const cnt={};c.dice.forEach(n=>{if(n)cnt[n]=(cnt[n]||0)+1});
-  const win=c.dice.map((n,i)=>[n,i]).filter(([n])=>n&&cnt[n]===1).sort((a,b)=>b[0]-a[0]);
-  const got=c.dice.map(()=>0);win.forEach(([,i],k)=>{if(k<c.bills.length)got[i]=c.bills[k]});
+  const A=all(c),cnt={};A.forEach(n=>{if(n)cnt[n]=(cnt[n]||0)+1});
+  const win=A.map((n,i)=>[n,i]).filter(([n])=>n&&cnt[n]===1).sort((a,b)=>b[0]-a[0]);
+  const got=A.map(()=>0);win.forEach(([,i],k)=>{if(k<c.bills.length)got[i]=c.bills[k]});
   return got;
 }
-function groups(roll){const g={};roll.forEach(v=>g[v]=(g[v]||0)+1);return Object.entries(g).map(([v,n])=>[+v,n]).sort((a,b)=>a[0]-b[0])}
+function groups(roll,nroll){const g={};roll.forEach(v=>{(g[v]=g[v]||[0,0])[0]++});(nroll||[]).forEach(v=>{(g[v]=g[v]||[0,0])[1]++});return Object.entries(g).map(([v,[n,k]])=>[+v,n,k]).sort((a,b)=>a[0]-b[0])}
+const dleft=p=>(+p.left||0)+(+p.nleft||0);
+const rnd=n=>Array.from({length:n},()=>1+Math.floor(Math.random()*6)).sort((x,y)=>x-y);
+function simAdd(c,i,n,k){const s={bills:c.bills,dice:c.dice.slice(),neutral:(c.neutral||0)+k};s.dice[i]+=n;return s}
 function canControl(pid,i){const p=S.players[i];return !!p&&(p.id===pid||(!!p.local&&p.owner===pid))}
 function act(pid,a,v){
   if(S.phase==='play'&&canControl(pid,S.turn)){
     const p=S.players[S.turn];
-    if(a==='roll'&&!S.roll){S.roll=Array.from({length:p.left},()=>1+Math.floor(Math.random()*6)).sort((x,y)=>x-y);S.rollSeq=(S.rollSeq||0)+1;sync();return}
-    if(a==='place'&&S.roll&&S.roll.includes(+v)){place(+v);return}
+    if(a==='roll'&&!S.roll){S.roll=rnd(p.left);S.nroll=rnd(p.nleft||0);S.rollSeq=(S.rollSeq||0)+1;sync();return}
+    if(a==='place'&&S.roll&&(S.roll.includes(+v)||(S.nroll||[]).includes(+v))){place(+v);return}
   }
   if(pid===MYID&&a==='next'&&S.phase==='result'){newRound();return}
   if(pid===MYID&&a==='again'&&S.phase==='end'){S.players.forEach(p=>p.money=0);S.round=0;S.log=[];deck=[];newRound();return}
-  if(pid===MYID&&a==='lobby'&&S.phase==='end'){S.phase='lobby';S.players=S.players.filter(p=>p.online||!p.human);S.players.forEach(p=>{p.money=0;p.left=DICE});sync()}
+  if(pid===MYID&&a==='lobby'&&S.phase==='end'){S.phase='lobby';S.players=S.players.filter(p=>p.online||!p.human);S.players.forEach(p=>{p.money=0;p.left=DICE;p.nleft=NEU});sync()}
 }
 function place(v){
-  const me=S.turn,p=S.players[me],n=S.roll.filter(x=>x===v).length;
-  S.cas[v-1].dice[me]+=n;p.left-=n;S.roll=null;
-  addLog(`${p.name}: ${v}번 ${CAS[v-1][0]}에 ${n}개`);
-  if(S.players.every(q=>!q.left)){settle();return}
-  do{S.turn=(S.turn+1)%S.players.length}while(!S.players[S.turn].left);
+  const me=S.turn,p=S.players[me],n=S.roll.filter(x=>x===v).length,k=(S.nroll||[]).filter(x=>x===v).length;
+  const c=S.cas[v-1];c.dice[me]+=n;c.neutral=(c.neutral||0)+k;p.left-=n;p.nleft=(p.nleft||0)-k;S.roll=null;S.nroll=null;
+  addLog(`${p.name}: ${v}번 ${CAS[v-1][0]}에 ${n?n+'개':''}${n&&k?' + ':''}${k?'중립 '+k+'개':''}`);
+  if(S.players.every(q=>!dleft(q))){settle();return}
+  do{S.turn=(S.turn+1)%S.players.length}while(!dleft(S.players[S.turn]));
   sync();
 }
 function settle(){
   S.res=S.cas.map(c=>{
-    const got=payout(c),cnt={};c.dice.forEach(n=>{if(n)cnt[n]=(cnt[n]||0)+1});
-    got.forEach((g,j)=>S.players[j].money+=g);
-    return{wins:got.map((g,j)=>[j,g]).filter(x=>x[1]),ties:c.dice.map((n,j)=>n&&cnt[n]>1?j:-1).filter(j=>j>=0)};
+    const got=payout(c),A=all(c),cnt={};A.forEach(n=>{if(n)cnt[n]=(cnt[n]||0)+1});
+    got.forEach((g,j)=>{if(j<S.players.length)S.players[j].money+=g});
+    return{wins:got.map((g,j)=>[j,g]).filter(x=>x[1]),ties:A.map((n,j)=>n&&cnt[n]>1?j:-1).filter(j=>j>=0)};
   });
   S.phase=S.round>=ROUNDS?'end':'result';addLog(`${S.round}라운드 정산`);sync();
 }
@@ -274,8 +280,8 @@ function queueAI(){
 }
 function aiPick(){
   const me=S.turn,p=S.players[me];let best=null,bs=-1e9;
-  groups(S.roll).forEach(([v,n])=>{
-    const c=S.cas[v-1],before=payout(c)[me],sim={bills:c.bills,dice:c.dice.slice()};sim.dice[me]+=n;
+  groups(S.roll,S.nroll).forEach(([v,n,k])=>{
+    const c=S.cas[v-1],before=payout(c)[me],sim=simAdd(c,me,n,k);
     const s=(payout(sim)[me]-before)-n*(p.left>4?.9:.4)+Math.random()*.6;
     if(s>bs){bs=s;best=v}
   });
@@ -317,28 +323,28 @@ function render(){
   if(!S)return;
   if(S.phase==='lobby'){renderLobby();return}
   show('game');
-  const cur=S.players[S.turn],hot=S.roll?new Set(S.roll):new Set(),mine=canControl(MYID,S.turn);
+  const cur=S.players[S.turn],hot=S.roll?new Set([...S.roll,...(S.nroll||[])]):new Set(),mine=canControl(MYID,S.turn);
   $('rinfo').textContent=`방 ${S.code} · ${S.round} / ${ROUNDS} 라운드`;
   $('board').innerHTML=S.cas.map((c,i)=>{
-    const cnt={};c.dice.forEach(n=>{if(n)cnt[n]=(cnt[n]||0)+1});
+    const cnt={};all(c).forEach(n=>{if(n)cnt[n]=(cnt[n]||0)+1});const nu=+c.neutral||0;
     return `<div class="cas ${hot.has(i+1)?'hot':''}" style="--c:${CAS[i][1]}">
       <div class="sign">${die(i+1,'transparent',CAS[i][1],CAS[i][1])}<b>${CAS[i][0]}</b></div>
       <div class="bills">${c.bills.map((b,k)=>`<div class="bill ${k===0?'big':''}">${bill(+b)}</div>`).join('')}</div>
-      <div class="stack">${c.dice.map((n,j)=>n&&S.players[j]?`<div class="prow ${cnt[n]>1?'tie':''}" style="--pc:${esc(S.players[j].color)}" title="${esc(S.players[j].name)}">${'<span class="pip"></span>'.repeat(Math.min(+n,32))}<small>${+n}</small></div>`:'').join('')}</div>
+      <div class="stack">${c.dice.map((n,j)=>n&&S.players[j]?`<div class="prow ${cnt[n]>1?'tie':''}" style="--pc:${esc(S.players[j].color)}" title="${esc(S.players[j].name)}">${'<span class="pip"></span>'.repeat(Math.min(+n,32))}<small>${+n}</small></div>`:'').join('')}${nu?`<div class="prow ${cnt[nu]>1?'tie':''}" style="--pc:#f4f0f8" title="중립">${'<span class="pip"></span>'.repeat(Math.min(nu,32))}<small>중립 ${nu}</small></div>`:''}</div>
     </div>`;
   }).join('');
-  let t=`<div style="--pc:${esc(cur.color)}"><h2>${mine?(cur.local?esc(cur.name)+' 차례 (이 기기)':'내 차례'):esc(cur.name)+' 차례'}</h2><div class="sub">남은 주사위 ${+cur.left}개${cur.human?'':' · 컴퓨터'}${cur.online?'':' · 연결 끊김'}</div></div>`;
+  let t=`<div style="--pc:${esc(cur.color)}"><h2>${mine?(cur.local?esc(cur.name)+' 차례 (이 기기)':'내 차례'):esc(cur.name)+' 차례'}</h2><div class="sub">남은 주사위 ${+cur.left}개 · 중립 ${+cur.nleft||0}개${cur.human?'':' · 컴퓨터'}${cur.online?'':' · 연결 끊김'}</div></div>`;
   const shake=S.rollSeq!==lastSeq;lastSeq=S.rollSeq;
   if(S.roll){
-    t+=`<div class="roll ${shake?'shake':''}">${S.roll.map(v=>die(+v,esc(cur.color),'#1a0a14')).join('')}</div>`;
-    t+=mine?`<div class="sub" style="margin-bottom:8px">숫자 하나를 골라 그 주사위를 전부 놓으세요</div><div class="choices">${groups(S.roll).map(([v,n])=>{
-      const c=S.cas[v-1],b=payout(c)[S.turn],sim={bills:c.bills,dice:c.dice.slice()};sim.dice[S.turn]+=n;const a=payout(sim)[S.turn];
-      return `<button class="choice" data-v="${v}">${die(v,esc(cur.color),'#1a0a14')}<span>${CAS[v-1][0]}에 ${n}개<br><small class="sub">지금 정산하면 ${a?bill(a):'0'}${a!==b?` (${a>b?'+':''}${a-b}만)`:''}</small></span></button>`}).join('')}</div>`:'<div class="sub">고르는 중…</div>';
+    t+=`<div class="roll ${shake?'shake':''}">${S.roll.map(v=>die(+v,esc(cur.color),'#1a0a14')).join('')}${(S.nroll||[]).map(v=>die(+v,'#f4f0f8','#1a0a14')).join('')}</div>`;
+    t+=mine?`<div class="sub" style="margin-bottom:8px">숫자 하나를 골라 그 주사위를 전부 놓으세요</div><div class="choices">${groups(S.roll,S.nroll).map(([v,n,k])=>{
+      const c=S.cas[v-1],b=payout(c)[S.turn],sim=simAdd(c,S.turn,n,k);const a=payout(sim)[S.turn];
+      return `<button class="choice" data-v="${v}">${n?die(v,esc(cur.color),'#1a0a14'):die(v,'#f4f0f8','#1a0a14')}<span>${CAS[v-1][0]}에 ${n?n+'개':''}${n&&k?' + ':''}${k?'중립 '+k+'개':''}<br><small class="sub">지금 정산하면 ${a?bill(a):'0'}${a!==b?` (${a>b?'+':''}${a-b}만)`:''}</small></span></button>`}).join('')}</div>`:'<div class="sub">고르는 중…</div>';
   }else{
-    t+=mine?`<div class="roll"></div><button class="go" id="rollbtn">주사위 ${+cur.left}개 굴리기</button>`:'<div class="roll"></div><div class="sub">굴리기를 기다리는 중…</div>';
+    t+=mine?`<div class="roll"></div><button class="go" id="rollbtn">주사위 ${dleft(cur)}개 굴리기${cur.nleft?' (중립 포함)':''}</button>`:'<div class="roll"></div><div class="sub">굴리기를 기다리는 중…</div>';
   }
   $('turn').innerHTML=t;
-  $('score').innerHTML=S.players.map((p,j)=>`<div class="srow ${j===S.turn?'now':''}" style="--pc:${esc(p.color)}"><span class="dot ${p.online?'':'off'}"></span><span>${esc(p.name)}${p.id===MYID?' <small class="sub">나</small>':''}${p.human?'':' <small class="sub">컴퓨터</small>'}</span><span class="left">주사위 ${+p.left}</span><span class="money">${won(+p.money)}</span></div>`).join('');
+  $('score').innerHTML=S.players.map((p,j)=>`<div class="srow ${j===S.turn?'now':''}" style="--pc:${esc(p.color)}"><span class="dot ${p.online?'':'off'}"></span><span>${esc(p.name)}${p.id===MYID?' <small class="sub">나</small>':''}${p.human?'':' <small class="sub">컴퓨터</small>'}</span><span class="left">주사위 ${+p.left}${p.nleft?' · 중립 '+(+p.nleft):''}</span><span class="money">${won(+p.money)}</span></div>`).join('');
   $('log').innerHTML=S.log.map(l=>`<li>${esc(l)}</li>`).join('');
   renderResult();
 }
@@ -354,8 +360,8 @@ function renderLobby(){
 $('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('llink').textContent);$('copy').textContent='복사했습니다'}catch(e){$('copy').textContent='위 주소를 길게 눌러 복사하세요'}setTimeout(()=>$('copy').textContent='초대 링크 복사',2000)});
 function renderResult(){
   const on=S.phase==='result'||S.phase==='end';$('result').classList.toggle('on',on);if(!on)return;
-  const P=S.players,last=S.phase==='end',rank=P.slice().sort((a,b)=>b.money-a.money);
-  const rows=S.res.map((r,i)=>`<tr><td><b style="color:${CAS[i][1]}">${i+1} ${CAS[i][0]}</b>${r.ties.length?`<br><small class="sub">동점 탈락: ${r.ties.map(j=>esc(P[j].name)).join(', ')}</small>`:''}</td><td>${r.wins.map(([j,g])=>`<span style="color:${esc(P[j].color)}">${esc(P[j].name)}</span> ${bill(+g)}`).join('<br>')||'<span class="sub">가져간 사람 없음</span>'}</td></tr>`).join('');
+  const P=S.players,NM=j=>j>=P.length?{name:'중립',color:'#f4f0f8'}:P[j],last=S.phase==='end',rank=P.slice().sort((a,b)=>b.money-a.money);
+  const rows=S.res.map((r,i)=>`<tr><td><b style="color:${CAS[i][1]}">${i+1} ${CAS[i][0]}</b>${r.ties.length?`<br><small class="sub">동점 탈락: ${r.ties.map(j=>esc(NM(j).name)).join(', ')}</small>`:''}</td><td>${r.wins.map(([j,g])=>`<span style="color:${esc(NM(j).color)}">${esc(NM(j).name)}</span> ${bill(+g)}${j>=P.length?' <small class="sub">버림</small>':''}`).join('<br>')||'<span class="sub">가져간 사람 없음</span>'}</td></tr>`).join('');
   $('resbox').innerHTML=`<h2>${last?'최종 결과':S.round+'라운드 정산'}</h2><table class="res">${rows}</table>
     ${last?`<p class="rank disp" style="color:${esc(rank[0].color)}">${esc(rank[0].name)} 승리! ${won(+rank[0].money)}</p>`:''}
     <table class="res">${rank.map((p,k)=>`<tr><td><span style="color:${esc(p.color)}">${k+1}위 ${esc(p.name)}</span></td><td class="money">${won(+p.money)}</td></tr>`).join('')}</table>
