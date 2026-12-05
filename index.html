@@ -121,7 +121,7 @@ button.go:active:not(:disabled){box-shadow:0 1px 0 #a3105a,0 0 18px #ff4fa088}
 <div class="wrap">
   <header>
     <div><h1>네온 다이스</h1><div class="sub">주사위를 카지노에 걸고, 단독 1등으로 가장 큰 지폐를 가져가세요</div></div>
-    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end"><div class="sub" id="rinfo"></div><button id="back" class="hide">← 나가기</button></div><div class="sub" id="verlbl" style="font-size:13px"></div>
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end"><div class="sub" id="rinfo"></div><button id="snd" aria-pressed="true">소리 켬</button><button id="back" class="hide">← 나가기</button></div><div class="sub" id="verlbl" style="font-size:13px"></div>
   </header>
 
   <section id="home"><div class="card">
@@ -184,7 +184,7 @@ button.go:active:not(:disabled){box-shadow:0 1px 0 #a3105a,0 0 18px #ff4fa088}
 {
 const COLORS=['#ff4d6d','#3ddcff','#ffd23f','#7cff6b','#ff8c42','#b98cff'],MAXP=6;
 const CAS=[['루비 라운지','#ff5470'],['블루 오아시스','#4fb3ff'],['골든 선','#ffc93c'],['에메랄드 홀','#3cf0a0'],['아쿠아 팰리스','#5ef2ff'],['퍼플 문','#c77dff']];
-const VER='11';
+const VER='12';
 const ROUNDS=4,DICE=8,NEU=1,AIDELAY=900;
 // 공개 중계 서버 두 곳에 동시에 붙어서, 한쪽이 막혀도 다른 쪽으로 주고받습니다
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],TP='neondice/v1/';
@@ -402,7 +402,7 @@ function leaveRoom(){
   timers.forEach(clearInterval);timers=[];clearTimeout(aiTimer);
   if(S){if(isHost)remotes().forEach(p=>pub(TP+code+'/c/'+p.id,{t:'closed'}));else pub(TP+code+'/h',{t:'leave',id:MYID})}
   setTimeout(netStop,400);
-  S=null;isHost=false;deck=[];lastSeq=-1;dealing=null;dealtKey='';rolling=null;
+  S=null;isHost=false;deck=[];lastSeq=-1;dealing=null;dealtKey='';rolling=null;cue={phase:'',placed:-1,mine:false,round:0};
   ['result','ask'].forEach(id=>$(id).classList.remove('on'));
   history.replaceState(history.state,'',location.pathname);
   $('back').classList.add('hide');$('rinfo').textContent='';bar('');err('');show('home');
@@ -434,9 +434,9 @@ function maybeDeal(){
   const gaps=seq.map(([,b])=>b>=7?950:450),start=1500;
   const total=start+gaps.reduce((a,b)=>a+b,0)+700;
   const tok={n:0,seq,anim:-1,end:Date.now()+total};dealing=tok;
-  const ban=$('banner');ban.textContent=S.round+'라운드';ban.classList.remove('on');void ban.offsetWidth;ban.classList.add('on');
+  const ban=$('banner');ban.textContent=S.round+'라운드';ban.classList.remove('on');void ban.offsetWidth;ban.classList.add('on');sfx('banner');
   let t=start;
-  seq.forEach((x,idx)=>{t+=gaps[idx];setTimeout(()=>{if(dealing===tok){tok.n=idx+1;render()}},t)});
+  seq.forEach((x,idx)=>{t+=gaps[idx];setTimeout(()=>{if(dealing===tok){tok.n=idx+1;sfx(x[1]>=7?'big':'bill');render()}},t)});
   setTimeout(()=>{if(dealing===tok){dealing=null;render()}},total);
 }
 function billsHtml(c,i){
@@ -447,18 +447,66 @@ function billsHtml(c,i){
   return `<div class="bills">${shown.map(([b,isNew])=>`<div class="bill ${b>=7?'big':''} ${isNew?'drop':''}">${bill(b)}</div>`).join('')}</div><div class="tot">합계 <b>${sum}만</b>${sum>=5?' ✓':' / 5만'}</div><div class="meter"><i style="width:${Math.min(100,sum*20)}%"></i></div>`;
 }
 
+// ---------- 효과음 (파일 없이 브라우저에서 합성) ----------
+let AC=null,NB=null,muted=store.get('ndMute')==='1';
+function ac(){
+  if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;AC=new C()}
+  if(AC.state==='suspended')AC.resume();return AC;
+}
+// 브라우저는 사용자가 한 번 눌러야 소리를 허락하므로, 첫 터치/클릭 때 깨워 둡니다
+addEventListener('pointerdown',()=>{try{ac()}catch(e){}},{passive:true});
+addEventListener('keydown',()=>{try{ac()}catch(e){}});
+function tone(a,f,d,type,v,w,f2){
+  const t=a.currentTime+(w||0),o=a.createOscillator(),g=a.createGain();
+  o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(v,t+0.008);g.gain.exponentialRampToValueAtTime(0.0001,t+d);
+  o.connect(g).connect(a.destination);o.start(t);o.stop(t+d+0.02);
+}
+function noise(a,d,v,w,freq,q){
+  if(!NB){NB=a.createBuffer(1,a.sampleRate,a.sampleRate);const c=NB.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=Math.random()*2-1}
+  const t=a.currentTime+(w||0),src=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();
+  src.buffer=NB;f.type='bandpass';f.frequency.value=freq||2000;f.Q.value=q||1;
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(v,t+0.004);g.gain.exponentialRampToValueAtTime(0.0001,t+d);
+  src.connect(f).connect(g).connect(a.destination);src.start(t,Math.random()*0.5);src.stop(t+d+0.02);
+}
+const SFX={
+  rattle(a){for(let i=0;i<12;i++){const w=i*0.085+Math.random()*0.03;noise(a,0.035,0.35,w,2200+Math.random()*1800,4);tone(a,700+Math.random()*700,0.03,'square',0.025,w)}},
+  land(a){noise(a,0.07,0.5,0,900,1.2);noise(a,0.05,0.3,0.06,1500,2);tone(a,150,0.14,'sine',0.35,0,70)},
+  bill(a){noise(a,0.16,0.22,0,5000,0.7);tone(a,1150,0.05,'triangle',0.05,0.02)},
+  big(a){noise(a,0.2,0.28,0,4200,0.7);tone(a,95,0.25,'sine',0.45,0,45);tone(a,1568,0.3,'triangle',0.14,0.06);tone(a,2093,0.45,'triangle',0.12,0.14)},
+  banner(a){tone(a,220,0.5,'sawtooth',0.05,0,880);noise(a,0.5,0.08,0,1200,0.5);tone(a,880,0.25,'triangle',0.14,0.45);tone(a,1320,0.4,'triangle',0.12,0.55)},
+  place(a){[0,0.05,0.1].forEach(w=>noise(a,0.045,0.35,w+Math.random()*0.02,1700,2.5));tone(a,180,0.08,'sine',0.18,0.02)},
+  turn(a){tone(a,660,0.14,'triangle',0.16);tone(a,990,0.22,'triangle',0.16,0.12)},
+  round(a){[523,659,784,1047].forEach((f,i)=>tone(a,f,0.22,'triangle',0.13,i*0.09))},
+  win(a){[523,659,784,1047,784,1047,1319].forEach((f,i)=>tone(a,f,i>4?0.5:0.2,'triangle',0.14,i*0.12));noise(a,0.9,0.05,0.5,6000,0.5)}
+};
+function sfx(n){if(muted||!AC||AC.state!=='running')return;try{SFX[n](AC)}catch(e){}}
+function sndLabel(){$('snd').textContent=muted?'소리 끔':'소리 켬';$('snd').setAttribute('aria-pressed',String(!muted))}
+$('snd').addEventListener('click',()=>{muted=!muted;store.set('ndMute',muted?'1':'0');sndLabel();try{ac()}catch(e){}sfx('turn')});
+sndLabel();
+let cue={phase:'',placed:-1,mine:false,round:0};
+function soundCues(){
+  const placed=S.cas.reduce((a,c)=>a+all(c).reduce((x,y)=>x+(+y||0),0),0);
+  const didPlace=cue.round===S.round&&cue.placed>=0&&placed>cue.placed;
+  if(didPlace)sfx('place');
+  const mine=S.phase==='play'&&!dealing&&!rolling&&!S.roll&&canControl(MYID,S.turn);
+  if(mine&&!cue.mine)setTimeout(()=>sfx('turn'),didPlace?300:0);
+  if(S.phase!==cue.phase){if(S.phase==='result')sfx('round');if(S.phase==='end')sfx('win')}
+  cue={phase:S.phase,placed,mine,round:S.round};
+}
+
 // ---------- 주사위 굴리는 연출 ----------
 let rolling=null,justLanded=false;
 function maybeRoll(){
   if(S.rollSeq===lastSeq)return;lastSeq=S.rollSeq;
   if(!S.roll||dealing)return;
   const cur=S.players[S.turn];
-  const tok={end:Date.now()+1100,cols:[...S.roll.map(()=>esc(cur.color)),...(S.nroll||[]).map(()=>'#f4f0f8')]};rolling=tok;
+  const tok={end:Date.now()+1100,cols:[...S.roll.map(()=>esc(cur.color)),...(S.nroll||[]).map(()=>'#f4f0f8')]};rolling=tok;sfx('rattle');
   const iv=setInterval(()=>{
     if(rolling!==tok){clearInterval(iv);return}
     const box=document.querySelector('#turn .roll.rolling');
     if(box)box.innerHTML=tok.cols.map(c=>die(1+Math.floor(Math.random()*6),c,'#1a0a14')).join('');
-    if(Date.now()>=tok.end){clearInterval(iv);rolling=null;justLanded=true;render()}
+    if(Date.now()>=tok.end){clearInterval(iv);rolling=null;justLanded=true;sfx('land');render()}
   },75);
 }
 
@@ -469,7 +517,7 @@ function render(){
   if(!pushed){history.pushState({nd:1},'',location.href);pushed=true}
   if(S.phase==='lobby'){renderLobby();return}
   show('game');
-  maybeDeal();maybeRoll();
+  maybeDeal();maybeRoll();soundCues();
   const cur=S.players[S.turn],hot=S.roll&&!dealing&&!rolling?new Set([...S.roll,...(S.nroll||[])]):new Set(),mine=canControl(MYID,S.turn);
   $('rinfo').textContent=`방 ${S.code} · ${S.round} / ${ROUNDS} 라운드`;
   $('board').innerHTML=S.cas.map((c,i)=>{
