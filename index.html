@@ -105,11 +105,16 @@ button.go{box-shadow:0 4px 0 #a3105a,0 0 18px #ff4fa088}
 button.go:active:not(:disabled){box-shadow:0 1px 0 #a3105a,0 0 18px #ff4fa088}
 .panel{box-shadow:0 4px 0 #0f0616,0 16px 30px #0008,inset 0 1px 0 #ffffff14}
 @media(max-width:900px){.board{transform:rotateX(8deg)}}
-@media(prefers-reduced-motion:reduce){.bill.drop,.bill.drop.big{animation:fadein .3s both}.roll.shake svg,.cas.thud{animation:none}}
+@media(prefers-reduced-motion:reduce){.bill.drop,.bill.drop.big{animation:fadein .3s both}.cas.thud{animation:none}}
 @keyframes fadein{from{opacity:0}}
 @media(max-width:900px){.board{grid-template-columns:repeat(3,minmax(0,1fr))}.low{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:420px){.board{gap:6px}.cas{padding:10px 6px;min-height:220px}.sign b{font-size:13px}.bill{font-size:13px}}
-@media(prefers-reduced-motion:reduce){.roll.shake svg{animation:none}}
+/* 굴리는 중: 눈이 빠르게 바뀌며 통통 튐 → 착지 */
+.roll.rolling svg{animation:jig .16s ease-in-out infinite alternate}
+.roll.rolling svg:nth-child(3n+1){animation-duration:.13s}.roll.rolling svg:nth-child(3n+2){animation-duration:.19s}
+@keyframes jig{0%{transform:translateY(-10px) rotate(-22deg) scale(1.04)}100%{transform:translateY(3px) rotate(18deg) scale(.96)}}
+.roll.land svg{animation:land .45s cubic-bezier(.2,.9,.3,1.3) both}
+@keyframes land{0%{transform:translateY(-18px) scale(1.15)}60%{transform:translateY(3px) scale(.95)}100%{transform:none}}
 </style>
 </head>
 <body>
@@ -179,7 +184,7 @@ button.go:active:not(:disabled){box-shadow:0 1px 0 #a3105a,0 0 18px #ff4fa088}
 {
 const COLORS=['#ff4d6d','#3ddcff','#ffd23f','#7cff6b','#ff8c42','#b98cff'],MAXP=6;
 const CAS=[['루비 라운지','#ff5470'],['블루 오아시스','#4fb3ff'],['골든 선','#ffc93c'],['에메랄드 홀','#3cf0a0'],['아쿠아 팰리스','#5ef2ff'],['퍼플 문','#c77dff']];
-const VER='10';
+const VER='11';
 const ROUNDS=4,DICE=8,NEU=1,AIDELAY=900;
 // 공개 중계 서버 두 곳에 동시에 붙어서, 한쪽이 막혀도 다른 쪽으로 주고받습니다
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],TP='neondice/v1/';
@@ -336,7 +341,7 @@ function settle(){
 function queueAI(){
   clearTimeout(aiTimer);
   if(S.phase!=='play')return;const p=S.players[S.turn];if(p.human)return;
-  const wait=dealing?Math.max(0,dealing.end-Date.now()):0;
+  const wait=Math.max(dealing?dealing.end-Date.now():0,rolling?rolling.end-Date.now():0,0);
   aiTimer=setTimeout(()=>{
     if(S.phase!=='play'||S.players[S.turn]!==p)return;
     if(!S.roll)act(p.id,'roll');else act(p.id,'place',aiPick());
@@ -397,7 +402,7 @@ function leaveRoom(){
   timers.forEach(clearInterval);timers=[];clearTimeout(aiTimer);
   if(S){if(isHost)remotes().forEach(p=>pub(TP+code+'/c/'+p.id,{t:'closed'}));else pub(TP+code+'/h',{t:'leave',id:MYID})}
   setTimeout(netStop,400);
-  S=null;isHost=false;deck=[];lastSeq=-1;dealing=null;dealtKey='';
+  S=null;isHost=false;deck=[];lastSeq=-1;dealing=null;dealtKey='';rolling=null;
   ['result','ask'].forEach(id=>$(id).classList.remove('on'));
   history.replaceState(history.state,'',location.pathname);
   $('back').classList.add('hide');$('rinfo').textContent='';bar('');err('');show('home');
@@ -442,6 +447,21 @@ function billsHtml(c,i){
   return `<div class="bills">${shown.map(([b,isNew])=>`<div class="bill ${b>=7?'big':''} ${isNew?'drop':''}">${bill(b)}</div>`).join('')}</div><div class="tot">합계 <b>${sum}만</b>${sum>=5?' ✓':' / 5만'}</div><div class="meter"><i style="width:${Math.min(100,sum*20)}%"></i></div>`;
 }
 
+// ---------- 주사위 굴리는 연출 ----------
+let rolling=null,justLanded=false;
+function maybeRoll(){
+  if(S.rollSeq===lastSeq)return;lastSeq=S.rollSeq;
+  if(!S.roll||dealing)return;
+  const cur=S.players[S.turn];
+  const tok={end:Date.now()+1100,cols:[...S.roll.map(()=>esc(cur.color)),...(S.nroll||[]).map(()=>'#f4f0f8')]};rolling=tok;
+  const iv=setInterval(()=>{
+    if(rolling!==tok){clearInterval(iv);return}
+    const box=document.querySelector('#turn .roll.rolling');
+    if(box)box.innerHTML=tok.cols.map(c=>die(1+Math.floor(Math.random()*6),c,'#1a0a14')).join('');
+    if(Date.now()>=tok.end){clearInterval(iv);rolling=null;justLanded=true;render()}
+  },75);
+}
+
 // ---------- 그리기 ----------
 function render(){
   if(!S)return;
@@ -449,8 +469,8 @@ function render(){
   if(!pushed){history.pushState({nd:1},'',location.href);pushed=true}
   if(S.phase==='lobby'){renderLobby();return}
   show('game');
-  maybeDeal();
-  const cur=S.players[S.turn],hot=S.roll&&!dealing?new Set([...S.roll,...(S.nroll||[])]):new Set(),mine=canControl(MYID,S.turn);
+  maybeDeal();maybeRoll();
+  const cur=S.players[S.turn],hot=S.roll&&!dealing&&!rolling?new Set([...S.roll,...(S.nroll||[])]):new Set(),mine=canControl(MYID,S.turn);
   $('rinfo').textContent=`방 ${S.code} · ${S.round} / ${ROUNDS} 라운드`;
   $('board').innerHTML=S.cas.map((c,i)=>{
     const cnt={};all(c).forEach(n=>{if(n)cnt[n]=(cnt[n]||0)+1});const nu=+c.neutral||0;
@@ -463,11 +483,13 @@ function render(){
   }).join('');
   if(dealing&&dealing.n>0)dealing.anim=dealing.n-1;
   let t=`<div style="--pc:${esc(cur.color)}"><h2>${mine?(cur.local?esc(cur.name)+' 차례 (이 기기)':'내 차례'):esc(cur.name)+' 차례'}</h2><div class="sub">남은 주사위 ${+cur.left}개 · 중립 ${+cur.nleft||0}개${cur.human?'':' · 컴퓨터'}${cur.online?'':' · 연결 끊김'}</div></div>`;
-  const shake=S.rollSeq!==lastSeq;lastSeq=S.rollSeq;
+  const land=justLanded;justLanded=false;
   if(dealing){
     t=`<h2 style="--pc:var(--gold)">${S.round}라운드 준비</h2><div class="sub dealing">지폐를 까는 중… 어느 카지노가 큰돈일까요?</div><div class="roll"></div>`;
+  }else if(S.roll&&rolling){
+    t+=`<div class="roll rolling">${rolling.cols.map(c=>die(1+Math.floor(Math.random()*6),c,'#1a0a14')).join('')}</div><div class="sub dealing">데구르르… 굴리는 중</div>`;
   }else if(S.roll){
-    t+=`<div class="roll ${shake?'shake':''}">${S.roll.map((v,k)=>die(+v,esc(cur.color),'#1a0a14',null,k*45)).join('')}${(S.nroll||[]).map((v,k)=>die(+v,'#f4f0f8','#1a0a14',null,(S.roll.length+k)*45)).join('')}</div>`;
+    t+=`<div class="roll ${land?'land':''}">${S.roll.map((v,k)=>die(+v,esc(cur.color),'#1a0a14',null,k*45)).join('')}${(S.nroll||[]).map((v,k)=>die(+v,'#f4f0f8','#1a0a14',null,(S.roll.length+k)*45)).join('')}</div>`;
     t+=mine?`<div class="sub" style="margin-bottom:8px">숫자 하나를 골라 그 주사위를 전부 놓으세요</div><div class="choices">${groups(S.roll,S.nroll).map(([v,n,k])=>{
       return `<button class="choice" data-v="${v}">${n?die(v,esc(cur.color),'#1a0a14'):die(v,'#f4f0f8','#1a0a14')}<span>${CAS[v-1][0]}에 ${n?n+'개':''}${n&&k?' + ':''}${k?'중립 '+k+'개':''}</span></button>`}).join('')}</div>`:'<div class="sub">고르는 중…</div>';
   }else{
@@ -504,7 +526,7 @@ function renderResult(){
 }
 $('resbox').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)send(b.dataset.a)});
 $('turn').addEventListener('click',e=>{
-  if(!S||dealing||!canControl(MYID,S.turn))return;
+  if(!S||dealing||rolling||!canControl(MYID,S.turn))return;
   if(e.target.closest('#rollbtn')){send('roll');return}
   const c=e.target.closest('.choice');if(c&&S.roll)send('place',+c.dataset.v);
 });
