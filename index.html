@@ -179,7 +179,7 @@ button.go:active:not(:disabled){box-shadow:0 1px 0 #a3105a,0 0 18px #ff4fa088}
 {
 const COLORS=['#ff4d6d','#3ddcff','#ffd23f','#7cff6b','#ff8c42','#b98cff'],MAXP=6;
 const CAS=[['루비 라운지','#ff5470'],['블루 오아시스','#4fb3ff'],['골든 선','#ffc93c'],['에메랄드 홀','#3cf0a0'],['아쿠아 팰리스','#5ef2ff'],['퍼플 문','#c77dff']];
-const VER='9';
+const VER='10';
 const ROUNDS=4,DICE=8,NEU=1,AIDELAY=900;
 // 공개 중계 서버 두 곳에 동시에 붙어서, 한쪽이 막혀도 다른 쪽으로 주고받습니다
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],TP='neondice/v1/';
@@ -469,8 +469,7 @@ function render(){
   }else if(S.roll){
     t+=`<div class="roll ${shake?'shake':''}">${S.roll.map((v,k)=>die(+v,esc(cur.color),'#1a0a14',null,k*45)).join('')}${(S.nroll||[]).map((v,k)=>die(+v,'#f4f0f8','#1a0a14',null,(S.roll.length+k)*45)).join('')}</div>`;
     t+=mine?`<div class="sub" style="margin-bottom:8px">숫자 하나를 골라 그 주사위를 전부 놓으세요</div><div class="choices">${groups(S.roll,S.nroll).map(([v,n,k])=>{
-      const c=S.cas[v-1],b=payout(c)[S.turn],sim=simAdd(c,S.turn,n,k);const a=payout(sim)[S.turn];
-      return `<button class="choice" data-v="${v}">${n?die(v,esc(cur.color),'#1a0a14'):die(v,'#f4f0f8','#1a0a14')}<span>${CAS[v-1][0]}에 ${n?n+'개':''}${n&&k?' + ':''}${k?'중립 '+k+'개':''}<br><small class="sub">지금 정산하면 ${a?bill(a):'0'}${a!==b?` (${a>b?'+':''}${a-b}만)`:''}</small></span></button>`}).join('')}</div>`:'<div class="sub">고르는 중…</div>';
+      return `<button class="choice" data-v="${v}">${n?die(v,esc(cur.color),'#1a0a14'):die(v,'#f4f0f8','#1a0a14')}<span>${CAS[v-1][0]}에 ${n?n+'개':''}${n&&k?' + ':''}${k?'중립 '+k+'개':''}</span></button>`}).join('')}</div>`:'<div class="sub">고르는 중…</div>';
   }else{
     t+=mine?`<div class="roll"></div><button class="go" id="rollbtn">주사위 ${dleft(cur)}개 굴리기${cur.nleft?' (중립 포함)':''}</button>`:'<div class="roll"></div><div class="sub">굴리기를 기다리는 중…</div>';
   }
