@@ -184,7 +184,7 @@ button.go:active:not(:disabled){box-shadow:0 1px 0 #a3105a,0 0 18px #ff4fa088}
 {
 const COLORS=['#ff4d6d','#3ddcff','#ffd23f','#7cff6b','#ff8c42','#b98cff'],MAXP=6;
 const CAS=[['루비 라운지','#ff5470'],['블루 오아시스','#4fb3ff'],['골든 선','#ffc93c'],['에메랄드 홀','#3cf0a0'],['아쿠아 팰리스','#5ef2ff'],['퍼플 문','#c77dff']];
-const VER='12';
+const VER='13';
 const ROUNDS=4,DICE=8,NEU=1,AIDELAY=900;
 // 공개 중계 서버 두 곳에 동시에 붙어서, 한쪽이 막혀도 다른 쪽으로 주고받습니다
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],TP='neondice/v1/';
@@ -347,15 +347,48 @@ function queueAI(){
     if(!S.roll)act(p.id,'roll');else act(p.id,'place',aiPick());
   },AIDELAY+wait);
 }
-function aiPick(){
-  const me=S.turn,p=S.players[me];let best=null,bs=-1e9;
-  groups(S.roll,S.nroll).forEach(([v,n,k])=>{
-    const c=S.cas[v-1],before=payout(c)[me],sim=simAdd(c,me,n,k);
-    const s=(payout(sim)[me]-before)-n*(p.left>4?.9:.4)+Math.random()*.6;
-    if(s>bs){bs=s;best=v}
+// ---------- 컴퓨터 (중급) ----------
+// 빠른 기본 판단: 지금 정산한다면 얼마나 이득인지 - 주사위 아끼기
+function greedyPick(cas,left,me,roll,nroll){
+  let best=null,bs=-1e9;
+  groups(roll,nroll).forEach(([v,n,k])=>{
+    const c=cas[v-1],before=payout(c)[me],sim=simAdd(c,me,n,k);
+    const sc=(payout(sim)[me]-before)-n*(left[me]>4?.9:.4)+Math.random()*.6;
+    if(sc>bs){bs=sc;best=v}
   });
   return best;
 }
+// 중급: 고를 수마다 이번 라운드 남은 차례를 가상으로 수백 번 끝까지 돌려 보고,
+// 내 몫은 크게, 가장 많이 가져갈 경쟁자의 몫은 작게 만드는 수를 고릅니다 (견제·중립 활용 포함)
+function aiPick(){
+  const me=S.turn,opts=groups(S.roll,S.nroll);
+  if(opts.length===1)return opts[0][0];
+  const P=S.players.length,N=Math.max(40,Math.round((P>4?320:480)/opts.length));
+  let best=opts[0][0],bs=-1e9;
+  opts.forEach(([v,n,k])=>{
+    let tot=0;
+    for(let r=0;r<N;r++){
+      const cas=S.cas.map(c=>({bills:c.bills,dice:c.dice.slice(),neutral:+c.neutral||0}));
+      const left=S.players.map(q=>+q.left||0),nl=S.players.map(q=>+q.nleft||0);
+      cas[v-1].dice[me]+=n;cas[v-1].neutral+=k;left[me]-=n;nl[me]-=k;
+      let t=me;
+      for(let guard=0;guard<300;guard++){
+        let q=-1;for(let j=1;j<=P;j++){const c=(t+j)%P;if(left[c]+nl[c]>0){q=c;break}}
+        if(q<0)break;t=q;
+        const rl=rnd(left[q]),rn=rnd(nl[q]),w=greedyPick(cas,left,q,rl,rn);
+        const a=rl.filter(x=>x===w).length,b=rn.filter(x=>x===w).length;
+        cas[w-1].dice[q]+=a;cas[w-1].neutral+=b;left[q]-=a;nl[q]-=b;
+      }
+      const got=Array(P).fill(0);cas.forEach(c=>payout(c).forEach((g,j)=>{if(j<P)got[j]+=g}));
+      let rival=0;got.forEach((g,j)=>{if(j!==me&&g>rival)rival=g});
+      tot+=got[me]-0.3*rival;
+    }
+    const sc=tot/N+Math.random()*.4;
+    if(sc>bs){bs=sc;best=v}
+  });
+  return best;
+}
+// ---------- 컴퓨터 끝 ----------
 
 // ---------- 참가자 ----------
 $('join').addEventListener('click',()=>{
