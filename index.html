@@ -88,7 +88,7 @@ details ol{padding-inline-start:20px}
 <div class="wrap">
   <header>
     <div><h1>네온 다이스</h1><div class="sub">주사위를 카지노에 걸고, 단독 1등으로 가장 큰 지폐를 가져가세요</div></div>
-    <div class="sub" id="rinfo"></div><div class="sub" id="verlbl" style="font-size:13px"></div>
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end"><div class="sub" id="rinfo"></div><button id="back" class="hide">← 나가기</button></div><div class="sub" id="verlbl" style="font-size:13px"></div>
   </header>
 
   <section id="home"><div class="card">
@@ -136,6 +136,10 @@ details ol{padding-inline-start:20px}
     </ol>
   </details>
 </div>
+<div class="modal" id="ask" style="z-index:7"><div class="box">
+  <h2>방에서 나갈까요?</h2><p class="sub" id="asktxt"></p>
+  <div class="row"><button class="go" id="askyes">나가기</button><button id="askno">계속하기</button></div>
+</div></div>
 <div class="modal" id="result"><div class="box" id="resbox"></div></div>
 <div class="bar hide" id="bar"><span id="bartxt"></span><button id="retry">다시 연결</button></div>
 
@@ -144,7 +148,7 @@ details ol{padding-inline-start:20px}
 {
 const COLORS=['#ff4d6d','#3ddcff','#ffd23f','#7cff6b','#ff8c42','#b98cff'],MAXP=6;
 const CAS=[['루비 라운지','#ff5470'],['블루 오아시스','#4fb3ff'],['골든 선','#ffc93c'],['에메랄드 홀','#3cf0a0'],['아쿠아 팰리스','#5ef2ff'],['퍼플 문','#c77dff']];
-const VER='6';
+const VER='7';
 const ROUNDS=4,DICE=8,NEU=1,AIDELAY=900;
 // 공개 중계 서버 두 곳에 동시에 붙어서, 한쪽이 막혀도 다른 쪽으로 주고받습니다
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],TP='neondice/v1/';
@@ -227,6 +231,7 @@ function onHostMsg(t,d){
     sync();
   }else if(d.t==='ping'&&p){if(!p.online){p.online=true;sync()}else sendState(id)}
   else if(d.t==='act'&&p){act(id,d.a,d.v)}
+  else if(d.t==='leave'&&p){if(S.phase==='lobby')S.players=S.players.filter(q=>q!==p);else p.online=false;sync()}
 }
 function freeColor(){return COLORS.find(c=>!S.players.some(p=>p.color===c))}
 // 게임이 끝나기 전에는 각자에게 자기 금액만 보냅니다 (다른 사람 금액은 아예 전송하지 않음)
@@ -334,6 +339,7 @@ function clientStart(name,c){
   setTimeout(hello,600);
 }
 function onClientMsg(t,d){
+  if(d.t==='closed'){goHome();err('방장이 방을 닫았습니다');return}
   if(d.t==='old'){bar('내 화면이 옛 버전이에요. 새로 고침해 주세요');return}
   if(d.t==='full'){err(d.msg);if(!S||!S.players.some(p=>p.id===MYID)){S=null;show('home')}return}
   if(d.t==='state'&&d.S&&typeof d.S==='object'&&Array.isArray(d.S.players)){
@@ -351,9 +357,36 @@ $('retry').addEventListener('click',()=>{
 });
 function send(a,v){if(isHost)act(MYID,a,v);else if(!pub(TP+code+'/h',{t:'act',id:MYID,a,v}))bar('인터넷 연결이 끊겼어요. 다시 연결하는 중…')}
 
+// ---------- 나가기 / 뒤로가기 ----------
+let pushed=false;
+function leaveRoom(){
+  timers.forEach(clearInterval);timers=[];clearTimeout(aiTimer);
+  if(S){if(isHost)remotes().forEach(p=>pub(TP+code+'/c/'+p.id,{t:'closed'}));else pub(TP+code+'/h',{t:'leave',id:MYID})}
+  setTimeout(netStop,400);
+  S=null;isHost=false;deck=[];lastSeq=-1;
+  ['result','ask'].forEach(id=>$(id).classList.remove('on'));
+  history.replaceState(history.state,'',location.pathname);
+  $('back').classList.add('hide');$('rinfo').textContent='';bar('');err('');show('home');
+}
+function askLeave(){
+  if(!S){leaveRoom();return}
+  const playing=S.phase!=='lobby';
+  if(!isHost&&!playing){goHome();return}
+  $('asktxt').textContent=isHost?'방장이 나가면 방이 닫히고 모두의 게임이 끝납니다.':'게임 중에 나가면 내 차례에서 게임이 멈춥니다. 같은 링크로 다시 들어오면 이어서 할 수 있어요.';
+  $('ask').classList.add('on');
+}
+function goHome(){leaveRoom();if(pushed){pushed=false;history.back()}}
+$('back').addEventListener('click',askLeave);
+$('askyes').addEventListener('click',goHome);
+$('askno').addEventListener('click',()=>{$('ask').classList.remove('on');if(!pushed&&S){history.pushState({nd:1},'',location.href);pushed=true}});
+// 폰의 뒤로가기(제스처)도 같은 확인 창으로
+addEventListener('popstate',()=>{if(!S||!pushed)return;pushed=false;askLeave()});
+
 // ---------- 그리기 ----------
 function render(){
   if(!S)return;
+  $('back').classList.remove('hide');
+  if(!pushed){history.pushState({nd:1},'',location.href);pushed=true}
   if(S.phase==='lobby'){renderLobby();return}
   show('game');
   const cur=S.players[S.turn],hot=S.roll?new Set([...S.roll,...(S.nroll||[])]):new Set(),mine=canControl(MYID,S.turn);
