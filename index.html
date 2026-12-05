@@ -314,7 +314,7 @@ function clientStart(name,c){
       if(!d)return;
       if(d.t==='old'){bar('내 화면이 옛 버전이에요. 새로 고침해 주세요')}
       if(d.t==='full'){err(d.msg);if(!S||!S.players.some(p=>p.id===MYID)){S=null;show('home')}}
-      if(d.t==='state'&&d.S&&typeof d.S==='object'){S=d.S;render();if(S.ver!==VER)bar(S.ver>VER?'새 버전이 나왔어요. 이 화면을 새로 고침해 주세요':'방장 화면이 옛 버전이에요(중립 주사위 등이 빠짐). 방장이 새로 고침한 뒤 방을 다시 만들어 주세요');else if($('bartxt').textContent.includes('버전'))bar('')}
+      if(d.t==='state'&&d.S&&typeof d.S==='object'){S=d.S;render();if(S.ver!==VER)bar(+S.ver>+VER?'새 버전이 나왔어요. 이 화면을 새로 고침해 주세요':'방장 화면이 옛 버전이에요(중립 주사위 등이 빠짐). 방장이 새로 고침한 뒤 방을 다시 만들어 주세요');else if($('bartxt').textContent.includes('버전'))bar('')}
     });
     hostConn.on('close',()=>{if(S)bar('방장 연결이 끊겼습니다')});
   };
